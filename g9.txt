@@ -1,0 +1,168 @@
+#Vivek Udbuke 20240802430
+import torch
+
+print("GPU Available:", torch.cuda.is_available())
+
+if torch.cuda.is_available():
+    print("GPU Name:", torch.cuda.get_device_name(0))
+
+!pip install -q diffusers transformers accelerate
+!pip install -q gradio
+!pip install -q clean-fid
+!pip install -q safetensors
+
+import torch
+import gradio as gr
+from diffusers import StableDiffusionPipeline
+from PIL import Image
+import os
+
+model_id = "stable-diffusion-v1-5/stable-diffusion-v1-5"
+
+pipe = StableDiffusionPipeline.from_pretrained(
+    model_id,
+    torch_dtype=torch.float16
+)
+
+pipe = pipe.to("cuda")
+
+print("Stable Diffusion model loaded successfully!")
+
+if pipe.safety_checker is None:
+    raise RuntimeError(
+        "Safety checker is not available. "
+        "Use a compatible Stable Diffusion checkpoint "
+        "with its safety checker enabled."
+    )
+
+print("Safety checker is available!")
+
+prompt = (
+    "A cute orange cat sitting under a tree, "
+    "cartoon illustration, bright colors"
+)
+
+result = pipe(
+    prompt,
+    num_inference_steps=25,
+    guidance_scale=7.5
+)
+
+image = result.images[0]
+image
+
+image.save("generated_cat.png")
+print("Image saved successfully!")
+
+def generate_image(prompt):
+    if not prompt.strip():
+        return None, "Please enter a prompt."
+
+    result = pipe(
+        prompt,
+        num_inference_steps=25,
+        guidance_scale=7.5
+    )
+
+    generated_image = result.images[0]
+    safety_flags = result.nsfw_content_detected
+
+    if safety_flags and safety_flags[0]:
+        return None, "Safety filter detected potentially unsafe content."
+
+    return generated_image, "Image generated successfully!"
+
+with gr.Blocks() as demo:
+    gr.Markdown("# Stable Diffusion Image Generator")
+
+    gr.Markdown(
+        "Enter a text prompt to generate an image."
+    )
+
+    prompt_input = gr.Textbox(
+        label="Enter Your Prompt",
+        placeholder="Describe the image you want..."
+    )
+
+    generate_btn = gr.Button("Generate Image")
+
+    output_image = gr.Image(
+        label="Generated Image"
+    )
+
+    status = gr.Textbox(
+        label="Status"
+    )
+
+    generate_btn.click(
+        fn=generate_image,
+        inputs=prompt_input,
+        outputs=[output_image, status]
+    )
+
+demo.launch(share=True)
+
+import os
+
+os.makedirs("real_images", exist_ok=True)
+os.makedirs("generated_images", exist_ok=True)
+
+print("Folders created successfully!")
+
+!pip install -q datasets
+
+from datasets import load_dataset
+
+dataset = load_dataset("debugdll/DataCat1k", split="train")
+
+for i in range(100):
+    image = dataset[i]["image"]
+    image.save(f"real_images/cat_{i+1}.jpg")
+
+print("100 real cat images downloaded successfully!")
+
+prompts = [
+    "A realistic orange cat sitting in a garden",
+    "A realistic white cat playing with a ball",
+    "A realistic black cat sitting near a window",
+    "A realistic kitten sleeping on a sofa",
+    "A realistic cat sitting under a tree"
+]
+
+for i, prompt_text in enumerate(prompts):
+    result = pipe(
+        prompt_text,
+        num_inference_steps=25,
+        guidance_scale=7.5
+    )
+
+    generated_image = result.images[0]
+    flags = result.nsfw_content_detected
+
+    if flags and flags[0]:
+        print("Image", i+1, "blocked by safety checker")
+        continue
+
+    generated_image.save(
+        f"generated_images/image_{i+1}.png"
+    )
+
+    print("Image", i+1, "generated and saved")
+
+!pip install -q clean-fid
+from cleanfid import fid
+
+score = fid.compute_fid(
+    "real_images",
+    "generated_images",
+    mode="clean"
+)
+
+print("FID Score:", score)
+
+real_count = len(os.listdir("real_images"))
+generated_count = len(os.listdir("generated_images"))
+
+print("Real Cat Images:", real_count)
+print("Generated Cat Images:", generated_count)
+print("FID Evaluation Completed!")

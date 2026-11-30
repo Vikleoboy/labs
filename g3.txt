@@ -1,0 +1,152 @@
+#Vivek Udbuke 20240802430
+!pip install -q google-genai
+
+from google import genai
+from getpass import getpass
+
+# Enter your Gemini API key
+api_key = getpass("Enter your Gemini API Key: ")
+
+# Connect to Gemini
+client = genai.Client(api_key=api_key)
+
+print("Gemini AI Connected Successfully!")
+
+prompts = {
+
+1: """
+What is Artificial Intelligence?
+""",
+
+2: """
+Explain how Artificial Intelligence is used in education.
+Give three examples.
+""",
+
+3: """
+A student has 5 books. She buys 3 more books and then
+gives 2 books to her friend. How many books does she
+have now?
+""",
+
+4: """
+Solve the following problem step by step. Give a short
+explanation for each step and then provide the final answer.
+
+A student has 15 books. She buys 8 more books and then
+gives 4 books to her friend. How many books does she
+have now?
+""",
+
+5: """
+Solve this problem step by step. Show the important
+calculation at each step. Then give the final answer.
+
+A shop offers a 20% discount on a ₹1,500 laptop bag.
+After the discount, an additional ₹100 delivery charge
+is added. What is the final amount the customer pays?
+""",
+
+6: """
+You are a friendly mathematics teacher. Explain the
+following problem to a beginner student. Use simple
+language and show the important calculation.
+
+A shop offers a 20% discount on a ₹1,500 laptop bag.
+After the discount, an additional ₹100 delivery charge
+is added. What is the final amount the customer pays?
+""",
+
+7: """
+You are an experienced mathematics teacher teaching
+a beginner. Solve the following problem step by step.
+Explain each important calculation in simple language.
+Do not skip the calculation.
+""",
+
+8: """
+At the end, clearly state the final answer.
+
+Problem: A shop offers a 20% discount on a ₹1,500
+laptop bag. After the discount, an additional ₹100
+delivery charge is added. What is the final amount
+the customer pays?
+""",
+
+9: """
+Act as an experienced computer science teacher.
+Explain how Artificial Intelligence is used in education
+to a first-year college student who has no previous
+knowledge of AI.
+
+Give three real-life examples. Use simple language
+and short paragraphs.
+""",
+
+10: """
+Explain how Artificial Intelligence can be used to
+predict student performance. Provide the explanation
+as a clear sequence of steps.
+
+Step 1: Identify the data required.
+Step 2: Explain how the data is processed.
+Step 3: Explain how an AI model can learn from the data.
+Step 4: Explain how the model makes a prediction.
+Step 5: Give a simple example.
+
+Keep the explanation beginner-friendly.
+""",
+
+11: """
+Act as an experienced computer science teacher.
+You are explaining Artificial Intelligence to a beginner.
+
+Explain how AI can be used to predict student performance.
+Organize your answer into the following steps:
+
+1. Identify the required data.
+2. Explain how the data is prepared.
+3. Explain how the AI model learns from the data.
+4. Explain how the model generates a prediction.
+5. Give a simple real-life example.
+6. Mention one limitation of this approach.
+
+Use simple language. Do not use unnecessary
+technical terminology. Finish with a short conclusion.
+"""
+}
+
+print("Total Prompts:", len(prompts))
+print("All 11 prompts loaded successfully!")
+
+models = client.models.list()
+
+print("Available Gemini Flash models:\n")
+
+for m in models:
+    if "flash" in m.name.lower():
+        print(m.name)
+
+MODEL = "gemini-3.1-flash-lite"
+
+print("Selected model:", MODEL)
+
+import time
+
+def generate_response(prompt):
+
+    for attempt in range(5):
+        try:
+            response = client.models.generate_content(
+                model=MODEL,
+                contents=prompt
+            )
+            return response.text
+
+        except Exception as e:
+            error = str(e)
+
+            if "503" in error or "UNAVAILABLE" in error:
+                wait = 5 * (2 ** attempt)
+                print(f"Server busy. Retrying in {wait} seconds...")
+                time.sle

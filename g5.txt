@@ -1,0 +1,65 @@
+#Vivek Udbuke 20240802430
+import torch
+import torch.nn as nn
+import matplotlib.pyplot as plt
+
+print("PyTorch version:", torch.__version__)
+print("GPU available:", torch.cuda.is_available())
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print("Using:", device)
+
+class Generator(nn.Module):
+    def __init__(self, z_dim, img_channels, features_g):
+        super().__init__()
+        self.gen = nn.Sequential(
+            nn.ConvTranspose2d(z_dim, features_g * 8, 4, 1, 0),
+            nn.BatchNorm2d(features_g * 8),
+            nn.ReLU(),
+            nn.ConvTranspose2d(features_g * 8, features_g * 4, 4, 2, 1),
+            nn.BatchNorm2d(features_g * 4),
+            nn.ReLU(),
+            nn.ConvTranspose2d(features_g * 4, features_g * 2, 4, 2, 1),
+            nn.BatchNorm2d(features_g * 2),
+            nn.ReLU(),
+            nn.ConvTranspose2d(features_g * 2, features_g, 4, 2, 1),
+            nn.BatchNorm2d(features_g),
+            nn.ReLU(),
+            nn.ConvTranspose2d(features_g, img_channels, 4, 2, 1),
+            nn.Tanh()
+        )
+
+    def forward(self, x):
+        return self.gen(x)
+
+z_dim = 100
+img_channels = 3
+features_g = 64
+
+generator = Generator(z_dim, img_channels, features_g).to(device)
+print("Generator created successfully.")
+
+num_images = 32
+noise = torch.randn(
+    num_images,
+    z_dim,
+    1,
+    1,
+    device=device
+)
+print("Noise shape:", noise.shape)
+
+generator.eval()
+with torch.no_grad():
+    generated_images = generator(noise)
+print("Generated image tensor shape:", generated_images.shape)
+
+generated_images = generated_images.cpu()
+plt.figure(figsize=(10, 10))
+for i in range(32):
+    plt.subplot(8, 4, i + 1)
+    image = generated_images[i]
+    image = image.permute(1, 2, 0)
+    plt.imshow(image)
+    plt.axis("off")
+plt.tight_layout()
+plt.show()

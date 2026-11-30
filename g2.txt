@@ -1,0 +1,42 @@
+#Vivek Udbuke 20240802430
+!pip install transformers torch
+
+# Step 2: Import required libraries
+from transformers import AutoTokenizer, AutoModelForCausalLM
+
+# Step 3: Load the DistilGPT-2 model
+model_name = "distilgpt2"
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+model = AutoModelForCausalLM.from_pretrained(model_name)
+print("Model loaded successfully!")
+
+# Step 4: Create a function named generate_text
+def generate_text(prompt, max_length=100, temperature=0.7):
+
+    # Convert Prompt into Tokens
+    inputs = tokenizer(prompt, return_tensors="pt")
+
+    # Generate Text
+    outputs = model.generate(
+        **inputs,
+        max_length=max_length,
+        do_sample=True,
+        temperature=temperature,
+        pad_token_id=tokenizer.eos_token_id
+    )
+
+    # Convert the Output Back into Text
+    generated_text = tokenizer.decode(
+        outputs[0],
+        skip_special_tokens=True
+    )
+    return generated_text
+
+# Part A: Basic Prompting
+prompt1 = "Artificial intelligence is"
+result1 = generate_text(prompt1)
+
+print("Prompt:")
+print(prompt1)
+print("\nGenerated Text:")
+print(result1)
