@@ -1,101 +1,153 @@
-#Vivek Udbuke 20240802430
-import torch
+!pip install -q qiskit-machine-learning scikit-learn matplotlib
+import numpy as np
+import matplotlib.pyplot as plt
 
-if torch.cuda.is_available():
-    print("GPU is available")
-    print(torch.cuda.get_device_name(0))
-else:
-    print("GPU is not available")
+from sklearn.datasets import fetch_openml
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import MinMaxScaler
+from sklearn.decomposition import PCA
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
-!pip install -q transformers accelerate bitsandbytes
-!pip install -q langchain langchain-core langchain-huggingface
-!pip install -q huggingface_hub
+from qiskit import QuantumCircuit
+from qiskit.circuit.library import ZZFeatureMap, RealAmplitudes
+from qiskit_machine_learning.algorithms import VQC
+from qiskit_machine_learning.optimizers import COBYLA
+from qiskit.primitives import StatevectorSampler
 
-from huggingface_hub import login
-from getpass import getpass
+print("Libraries imported successfully!")
 
-hf_token = getpass("Enter your Hugging Face token: ")
-login(token=hf_token)
+# Load MNIST
+mnist = fetch_openml('mnist_784', version=1, as_frame=False, parser='auto')
+X = mnist.data
+y = mnist.target.astype(int)
+print("Original dataset shape:", X.shape)
+print("Original labels:", np.unique(y))
 
-import torch
-from transformers import (
-    AutoTokenizer,
-    AutoModelForCausalLM,
-    BitsAndBytesConfig,
-    pipeline
+# Keep only digits 0 and 1
+mask = (y == 0) | (y == 1)
+X = X[mask]
+y = y[mask]
+print("Filtered dataset shape:", X.shape)
+print("Classes:", np.unique(y))
+
+# Sample images
+plt.figure(figsize=(10, 4))
+for i in range(10):
+    plt.subplot(2, 5, i + 1)
+    plt.imshow(X[i].reshape(28, 28), cmap='gray')
+    plt.title(f"Label: {y[i]}")
+    plt.axis('off')
+plt.tight_layout()
+plt.show()
+
+# PCA: 784 -> 4 features
+pca = PCA(n_components=4)
+X_reduced = pca.fit_transform(X)
+print("Original features:", X.shape[1])
+print("Reduced features:", X_reduced.shape[1])
+
+# Split (indices kept so we can show the correct test images later)
+indices = np.arange(len(y))
+X_train, X_test, y_train, y_test, idx_train, idx_test = train_test_split(
+    X_reduced, y, indices, test_size=0.2, random_state=42, stratify=y
 )
+print("Training samples:", X_train.shape[0])
+print("Testing samples:", X_test.shape[0])
 
-model_id = "meta-llama/Llama-2-7b-chat-hf"
+# Scale
+scaler = MinMaxScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+print("Training data:")
+print(X_train[:5])
 
-# Configure 4-bit quantization to fit the model in GPU memory
-quantization_config = BitsAndBytesConfig(
-    load_in_4bit=True,
-    bnb_4bit_use_double_quant=True,
-    bnb_4bit_quant_type="nf4",
-    bnb_4bit_compute_dtype=torch.bfloat16
+# Quantum circuits
+num_qubits = X_train.shape[1]
+
+feature_map = ZZFeatureMap(
+    feature_dimension=num_qubits,
+    reps=2,
+    entanglement="linear"
 )
+print("Quantum Feature Map:")
+print(feature_map.draw(output="text"))
 
-# Load the tokenizer
-tokenizer = AutoTokenizer.from_pretrained(model_id)
-tokenizer.pad_token = tokenizer.eos_token
-
-# Load the model
-model = AutoModelForCausalLM.from_pretrained(
-    model_id,
-    quantization_config=quantization_config,
-    device_map="auto"
+ansatz = RealAmplitudes(
+    num_qubits=num_qubits,
+    reps=2,
+    entanglement="linear"
 )
-print("Llama-2 model and tokenizer loaded successfully")
+print("Variational Circuit:")
+print(ansatz.draw(output="text"))
 
-text_generator = pipeline(
-    "text-generation",
-    model=model,
-    tokenizer=tokenizer,
-    max_new_tokens=150,
-    do_sample=True,
-    temperature=0.7,
-    return_full_text=False
+optimizer = COBYLA(maxiter=50)
+sampler = StatevectorSampler()
+
+vqc = VQC(
+    sampler=sampler,
+    feature_map=feature_map,
+    ansatz=ansatz,
+    optimizer=optimizer,
 )
+print("VQC model created successfully!")
 
-print("Text generation pipeline created!")
+# Smaller subset for faster training
+train_size = 200
+test_size = 50
 
-from langchain_huggingface import HuggingFacePipeline
+X_train_small = X_train[:train_size]
+y_train_small = y_train[:train_size]
+X_test_small = X_test[:test_size]
+y_test_small = y_test[:test_size]
+idx_test_small = idx_test[:test_size]
 
-llm = HuggingFacePipeline(
-    pipeline=text_generator
-)
+print("Training samples:", len(X_train_small))
+print("Testing samples:", len(X_test_small))
 
-print("LLaMA-2 connected with LangChain")
+print("Training VQC...")
+vqc.fit(X_train_small, y_train_small)
+print("Training completed!")
 
-from langchain_core.prompts import PromptTemplate
+y_pred = vqc.predict(X_test_small)
+print("Predicted labels:")
+print(y_pred[:20])
+print("\nActual labels:")
+print(y_test_small[:20])
 
-prompt_template = PromptTemplate.from_template(
-    "<s>[INST] You are a helpful educational assistant. "
-    "Answer the following questions in simple language: "
-    "{question} [/INST]"
-)
+accuracy = accuracy_score(y_test_small, y_pred)
+print(f"Quantum Image Classifier Accuracy: {accuracy * 100:.2f}%")
 
-print("Prompt template created!")
+print("Classification Report")
+print(classification_report(y_test_small, y_pred))
 
-chatbot_chain = prompt_template | llm
-print("Chatbot chain created successfully")
+cm = confusion_matrix(y_test_small, y_pred)
+print("Confusion Matrix:")
+print(cm)
 
-question = "What is Generative AI? Explain with an example"
-response = chatbot_chain.invoke({
-    "question": question
-})
+plt.figure(figsize=(6, 5))
+plt.imshow(cm, cmap="Blues")
+plt.colorbar()
+plt.xlabel("Predicted Label")
+plt.ylabel("Actual Label")
+plt.title("Quantum Classifier Confusion Matrix")
+plt.xticks([0, 1])
+plt.yticks([0, 1])
+for i in range(2):
+    for j in range(2):
+        plt.text(j, i, cm[i, j], ha="center", va="center")
+plt.show()
 
-print("User: ", question)
-print("Chatbot: ", response)
+# Show actual test images with their true/predicted labels
+plt.figure(figsize=(10, 5))
+for i in range(10):
+    plt.subplot(2, 5, i + 1)
+    plt.imshow(X[idx_test_small[i]].reshape(28, 28), cmap="gray")
+    plt.title(f"Actual: {y_test_small[i]}\nPredicted: {y_pred[i]}")
+    plt.axis("off")
+plt.tight_layout()
+plt.show()
 
-print("Welcome to LLaMA-2 Chatbot!")
-print("Type 'exit' to stop the chatbot")
-
-while True:
-    question = input("User: ")
-    if question.lower() == "exit":
-        break
-    response = chatbot_chain.invoke({
-        "question": question
-    })
-    print("Chatbot: ", response)
+print("Quantum Feature Map:")
+print(feature_map.draw(output="text"))
+print("\nVariational Ansatz:")
+print(ansatz.draw(output="text"))

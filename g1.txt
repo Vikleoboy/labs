@@ -1,119 +1,26 @@
-#Vivek Udbuke 20240802430
-!pip install transformers torch matplotlib
+%pip install qiskit
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
 
-import torch
-import matplotlib.pyplot as plt
-from transformers import (
-    GPT2LMHeadModel,
-    GPT2Tokenizer,
-    pipeline
-)
+# |0> followed by Hadamard
+qc0 = QuantumCircuit(1)
+qc0.h(0)
+print("Circuit for |0> followed by Hadamard:")
+print(qc0)
+state0 = Statevector.from_instruction(qc0)
+print("\nFinal state:")
+print(state0)
+print("\nProbabilities:")
+print(state0.probabilities_dict())
 
-print("Libraries imported successfully!")
-
-# Load GPT-2 tokenizer
-tokenizer = GPT2Tokenizer.from_pretrained("gpt2")
-
-# Load pre-trained GPT-2 model
-model = GPT2LMHeadModel.from_pretrained("gpt2")
-
-# Set padding token
-tokenizer.pad_token = tokenizer.eos_token
-
-print("GPT-2 model loaded successfully!")
-
-# Input prompt
-prompt = "Artificial Intelligence is transforming the world because"
-
-# Convert prompt into tokens
-inputs = tokenizer(prompt, return_tensors="pt")
-
-# Generate text
-with torch.no_grad():
-    outputs = model.generate(
-        inputs["input_ids"],
-        max_new_tokens=50,
-        num_return_sequences=1,
-        do_sample=True,
-        temperature=0.8,
-        top_k=50,
-        pad_token_id=tokenizer.eos_token_id
-    )
-
-# Decode generated text
-generated_text = tokenizer.decode(
-    outputs[0],
-    skip_special_tokens=True
-)
-
-print("Input Prompt:")
-print(prompt)
-
-print("\nGenerated Text:")
-print(generated_text)
-
-# Load pre-trained sentiment analysis model
-classifier = pipeline(
-    "sentiment-analysis",
-    model="distilbert-base-uncased-finetuned-sst-2-english"
-)
-
-# Sample input sentences
-sentences = [
-    "Artificial Intelligence is amazing and useful.",
-    "This technology is disappointing and harmful."
-]
-
-# Perform sentiment classification
-results = classifier(sentences)
-
-# Display results
-for sentence, result in zip(sentences, results):
-    print("Input:", sentence)
-    print("Sentiment:", result["label"])
-    print("Confidence:", result["score"])
-    print("-----------------------------")
-
-# Obtain classification probabilities
-classification_results = classifier(
-    sentences,
-    top_k=None
-)
-
-# Extract positive and negative scores
-labels = [
-    item["label"]
-    for item in classification_results[0]
-]
-
-scores = [
-    item["score"]
-    for item in classification_results[0]
-]
-
-# Create visualization
-plt.figure(figsize=(10, 5))
-
-plt.bar(
-    labels,
-    scores,
-    width=0.5
-)
-
-plt.title("Discriminative Model - Sentiment Classification")
-plt.xlabel("Sentiment Categories")
-plt.ylabel("Confidence Score")
-
-plt.ylim(0, 1)
-plt.grid(axis="y", alpha=0.3)
-
-plt.show()
-
-# Display generative model output
-print("\nGENERATIVE MODEL (GPT-2) OUTPUT:")
-print(generated_text)
-
-# Display discriminative model output
-print("\nDISCRIMINATIVE MODEL OUTPUT:")
-for sentence, result in zip(sentences, results):
-    print(sentence, "->", result["label"])
+# |1> followed by Hadamard
+qc1 = QuantumCircuit(1)
+qc1.x(0)
+qc1.h(0)
+print("\nCircuit for |1> followed by Hadamard:")
+print(qc1)
+state1 = Statevector.from_instruction(qc1)
+print("\nFinal state:")
+print(state1)
+print("\nProbabilities:")
+print(state1.probabilities_dict())

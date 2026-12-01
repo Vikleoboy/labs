@@ -1,125 +1,124 @@
-#Vivek Udbuke 20240802430
-!pip install -q transformers datasets peft accelerate "torchao>0.16.0"
-
+!pip install -q qiskit qiskit-machine-learning scikit-learn matplotlib pandas
 import numpy as np
-import torch
-
-from datasets import Dataset
-
-from transformers import (
-    AutoTokenizer,
-    AutoModelForSequenceClassification,
-    TrainingArguments,
-    Trainer,
-    DataCollatorWithPadding
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix
 )
+from qiskit.circuit.library import ZZFeatureMap
+from qiskit_machine_learning.kernels import FidelityQuantumKernel
 
-from peft import (
-    LoraConfig,
-    TaskType,
-    get_peft_model
+print("Libraries imported successfully!")
+
+# Dataset
+X, y = make_classification(
+    n_samples=200,
+    n_features=2,
+    n_classes=2,
+    n_informative=2,
+    n_redundant=0,
+    random_state=42
 )
+print("Feature shape:", X.shape)
+print("Target shape:", y.shape)
+print("Classes:", np.unique(y))
 
-print("Libraries imported successfully")
+plt.figure(figsize=(7, 5))
+plt.scatter(X[y == 0, 0], X[y == 0, 1], color="blue", label="Class 0")
+plt.scatter(X[y == 1, 0], X[y == 1, 1], color="red", label="Class 1")
+plt.xlabel("Feature 1")
+plt.ylabel("Feature 2")
+plt.title("Dataset Visualization")
+plt.legend()
+plt.show()
 
-texts = [
-    "The teaching was excellent and very helpful",
-    "I really enjoyed this lecture",
-    "The explanation was clear and simple",
-    "This was a wonderful learning experience",
-    "The lecture was confusing and boring",
-    "I did not understand the explanation",
-    "The session was disappointing",
-    "The teaching was not helpful"
-]
-
-labels = [1, 1, 1, 1, 0, 0, 0, 0]
-
-dataset = Dataset.from_dict({
-    "text": texts,
-    "label": labels
-})
-print(dataset)
-
-model_name = "distilbert/distilbert-base-uncased"
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-print("Tokenizer loaded successfully")
-
-def tokenize_function(batch):
-    return tokenizer(
-        batch["text"],
-        truncation=True
-    )
-
-tokenized_dataset = dataset.map(tokenize_function, batched=True)
-print(tokenized_dataset[0])
-
-model = AutoModelForSequenceClassification.from_pretrained(
-    model_name,
-    num_labels=2
+# Split and scale
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, random_state=42, stratify=y
 )
+print("Training samples:", X_train.shape[0])
+print("Testing samples:", X_test.shape[0])
 
-print("DistilBERT classification model loaded!")
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+print("Training data after scaling:")
+print(X_train[:5])
 
-lora_config = LoraConfig(
-    task_type=TaskType.SEQ_CLS,
-    r=4,
-    lora_alpha=8,
-    lora_dropout=0.1,
-    target_modules=["q_lin", "v_lin"],
-    modules_to_save=["pre_classifier", "classifier"]
+# Feature map and quantum kernel
+num_features = X_train.shape[1]
+feature_map = ZZFeatureMap(
+    feature_dimension=num_features,
+    reps=2,
+    entanglement="linear"
 )
+print(feature_map.draw(output="text"))
 
-model = get_peft_model(model, lora_config)
-model.print_trainable_parameters()
+quantum_kernel = FidelityQuantumKernel(feature_map=feature_map)
+print("Quantum kernel created successfully!")
 
-train_dataset = tokenized_dataset.remove_columns(["text"])
-data_collator = DataCollatorWithPadding(tokenizer=tokenizer)
+K_train = quantum_kernel.evaluate(x_vec=X_train)
+print("Training kernel matrix shape:", K_train.shape)
 
-print("Dataset prepared for training")
+K_test = quantum_kernel.evaluate(x_vec=X_test, y_vec=X_train)
+print("Testing kernel matrix shape:", K_test.shape)
 
-training_args = TrainingArguments(
-    output_dir="./results",
-    per_device_train_batch_size=16,
-    num_train_epochs=5,
-    learning_rate=2e-4,
-    logging_steps=1,
-    save_strategy="no",
-    report_to="none",
-    seed=42
-)
+plt.figure(figsize=(7, 6))
+plt.imshow(K_train, cmap='viridis', interpolation='nearest')
+plt.colorbar(label="Kernel Value")
+plt.xlabel("Training Samples")
+plt.ylabel("Training Samples")
+plt.title("Training Kernel Matrix")
+plt.show()
 
-trainer = Trainer(
-    model=model,
-    args=training_args,
-    train_dataset=train_dataset,
-    data_collator=data_collator
-)
+# Train SVM with precomputed kernel
+qsvm = SVC(kernel="precomputed", C=1.0)
+qsvm.fit(K_train, y_train)
+print("Quantum Kernel SVM trained successfully!")
 
-trainer.train()
+y_pred = qsvm.predict(K_test)
+print("Predictions:")
+print(y_pred)
 
-model.eval()
+accuracy = accuracy_score(y_test, y_pred)
+print(f"Quantum Kernel Classifier Accuracy: {accuracy * 100:.2f}%")
 
-test_texts = [
-    "The teacher explained everything clearly",
-    "The lecture was disappointing"
-]
+print("Classification Report:")
+print(classification_report(y_test, y_pred))
 
-inputs = tokenizer(
-    text=test_texts,
-    padding=True,
-    truncation=True,
-    return_tensors="pt"
-)
+cm = confusion_matrix(y_test, y_pred)
+print("Confusion Matrix:")
+print(cm)
 
-device = next(model.parameters()).device
-inputs = {key: value.to(device) for key, value in inputs.items()}
+plt.figure(figsize=(6, 5))
+plt.imshow(cm, cmap="Blues")
+plt.colorbar()
+plt.xlabel("Predicted Label")
+plt.ylabel("Actual Label")
+plt.title("Confusion Matrix")
+plt.xticks([0, 1])
+plt.yticks([0, 1])
+for i in range(2):
+    for j in range(2):
+        plt.text(j, i, cm[i, j], ha="center", va="center", color="black")
+plt.show()
 
-with torch.no_grad():
-    outputs = model(**inputs)
-    predictions = torch.argmax(outputs.logits, dim=1).tolist()
+results = pd.DataFrame({"Actual": y_test, "Predicted": y_pred})
+display(results.head(20))
 
-for text, prediction in zip(test_texts, predictions):
-    sentiment = "Positive" if prediction == 1 else "Negative"
-    print(f"Text: {text}")
-    print(f"Prediction: {sentiment} ({prediction})\n")
+plt.figure(figsize=(7, 5))
+plt.scatter(X_test[y_pred == 0, 0], X_test[y_pred == 0, 1],
+            color="blue", label="Predicted Class 0")
+plt.scatter(X_test[y_pred == 1, 0], X_test[y_pred == 1, 1],
+            color="red", label="Predicted Class 1")
+plt.xlabel("Feature 1")
+plt.ylabel("Feature 2")
+plt.title("Quantum Kernel Classifier Predictions")
+plt.legend()
+plt.show()

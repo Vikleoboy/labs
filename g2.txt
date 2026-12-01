@@ -1,42 +1,37 @@
-#Vivek Udbuke 20240802430
-!pip install transformers torch
+import numpy as np
 
-# Step 2: Import required libraries
-from transformers import AutoTokenizer, AutoModelForCausalLM
+I = np.array([[1, 0], [0, 1]])
+X = np.array([[0, 1], [1, 0]])
+Y = np.array([[0, -1j], [1j, 0]])
+Z = np.array([[1, 0], [0, -1]])
+H = (1/np.sqrt(2)) * np.array([[1, 1], [1, -1]])
 
-# Step 3: Load the DistilGPT-2 model
-model_name = "distilgpt2"
-tokenizer = AutoTokenizer.from_pretrained(model_name)
-model = AutoModelForCausalLM.from_pretrained(model_name)
-print("Model loaded successfully!")
+zero = np.array([1, 0])
+one = np.array([0, 1])
 
-# Step 4: Create a function named generate_text
-def generate_text(prompt, max_length=100, temperature=0.7):
+print("X|0> =", X @ zero)
+print("Y|0> =", Y @ zero)
+print("Z|0> =", Z @ zero)
+print("H|0> =", H @ zero)
 
-    # Convert Prompt into Tokens
-    inputs = tokenizer(prompt, return_tensors="pt")
+state = H @ zero
+print("Quantum state:", state)
 
-    # Generate Text
-    outputs = model.generate(
-        **inputs,
-        max_length=max_length,
-        do_sample=True,
-        temperature=temperature,
-        pad_token_id=tokenizer.eos_token_id
-    )
+probability_0 = abs(state[0])**2
+probability_1 = abs(state[1])**2
+print("Probability of |0> =", probability_0)
+print("Probability of |1> =", probability_1)
 
-    # Convert the Output Back into Text
-    generated_text = tokenizer.decode(
-        outputs[0],
-        skip_special_tokens=True
-    )
-    return generated_text
+print("X²=I:", np.allclose(X @ X, I))
+print("Y²=I:", np.allclose(Y @ Y, I))
+print("Z²=I:", np.allclose(Z @ Z, I))
+print("H²=I:", np.allclose(H @ H, I))
 
-# Part A: Basic Prompting
-prompt1 = "Artificial intelligence is"
-result1 = generate_text(prompt1)
-
-print("Prompt:")
-print(prompt1)
-print("\nGenerated Text:")
-print(result1)
+state = H @ zero
+results = np.random.choice(
+    [0, 1],
+    size=1000,
+    p=[abs(state[0])**2, abs(state[1])**2]
+)
+print("Number of 0 results:", np.sum(results == 0))
+print("Number of 1 results:", np.sum(results == 1))
