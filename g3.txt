@@ -1,203 +1,33 @@
-import numpy as np
+# Vivek Udbuke
+# 20240802430
 
-I = np.eye(2)
-H = (1/np.sqrt(2)) * np.array([
-    [1, 1],
-    [1, -1]
-])
+import cv2
+import matplotlib.pyplot as plt
 
-CNOT = np.array([
-    [1, 0, 0, 0],
-    [0, 1, 0, 0],
-    [0, 0, 0, 1],
-    [0, 0, 1, 0]
-])
+# Read the input image
+img = cv2.imread("image.jpg")
 
-state = np.array([1, 0, 0, 0])
-H_first = np.kron(H, I)
+if img is None:
+    print("Error: Image not found!")
+    exit()
 
-state = H_first @ state
-state = CNOT @ state
+# Convert BGR to RGB
+img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
-print("Bell State:")
-print(state)
+# Apply Gaussian Blur
+gaussian = cv2.GaussianBlur(img_rgb, (5, 5), 0)
 
-probabilities = abs(state)**2
-basis = ["|00>", "|01>", "|10>", "|11>"]
+# Display original and filtered images
+plt.figure(figsize=(10, 5))
 
-print("\nProbabilities:")
-for i in range(4):
-    print(basis[i], "=", probabilities[i])
+plt.subplot(1, 2, 1)
+plt.imshow(img_rgb)
+plt.title("Original Image")
+plt.axis("off")
 
+plt.subplot(1, 2, 2)
+plt.imshow(gaussian)
+plt.title("Gaussian Filtered Image")
+plt.axis("off")
 
-
-#T1
-def constant_function(x):
-    return 0
-
-def balanced_function(x):
-    return x[0] ^ x[1]
-
-def check_function(function):
-    inputs = [
-        [0, 0],
-        [0, 1],
-        [1, 0],
-        [1, 1]
-    ]
-    outputs = [function(x) for x in inputs]
-    print("Function outputs:", outputs)
-    if all(x == outputs[0] for x in outputs):
-        return "Constant"
-    else:
-        return "Balanced"
-
-print("Constant Function:")
-print(check_function(constant_function))
-
-print("\nBalanced Function:")
-print(check_function(balanced_function))
-
-#T2
-def qft(state):
-    N = len(state)
-    result = np.zeros(N, dtype=complex)
-    for y in range(N):
-        for x in range(N):
-            result[y] += state[x] * np.exp(2j * np.pi * x * y / N)
-    return result / np.sqrt(N)
-
-def inverse_qft(state):
-    N = len(state)
-    result = np.zeros(N, dtype=complex)
-    for y in range(N):
-        for x in range(N):
-            result[y] += state[x] * np.exp(-2j * np.pi * x * y / N)
-    return result / np.sqrt(N)
-
-state = np.array([0, 1, 0, 0], dtype=complex)
-print("Original state:")
-print(state)
-
-qft_state = qft(state)
-print("\nAfter QFT:")
-print(np.round(qft_state, 3))
-
-original = inverse_qft(qft_state)
-print("\nAfter inverse QFT:")
-print(np.round(original, 3))
-
-#T3
-from scipy.optimize import minimize
-
-target = np.array([0, 1], dtype=complex)
-
-def Ry(theta):
-    return np.array([
-        [np.cos(theta/2), -np.sin(theta/2)],
-        [np.sin(theta/2),  np.cos(theta/2)]
-    ], dtype=complex)
-
-def cost_function(x):
-    theta = x[0]
-    initial_state = np.array([1, 0], dtype=complex)
-    state = Ry(theta) @ initial_state
-    cost = np.sum(abs(state - target)**2)
-    return cost
-
-initial_theta = [0.5]
-result = minimize(cost_function, initial_theta, method="BFGS")
-
-print("Optimized theta:")
-print(result.x[0])
-print("\nFinal cost:")
-print(result.fun)
-
-#T4
-from sklearn.svm import SVC
-
-def quantum_state(x):
-    theta = x * np.pi
-    return np.array([
-        np.cos(theta/2),
-        np.sin(theta/2)
-    ])
-
-def quantum_kernel(X1, X2):
-    K = np.zeros((len(X1), len(X2)))
-    for i, x1 in enumerate(X1):
-        state1 = quantum_state(x1)
-        for j, x2 in enumerate(X2):
-            state2 = quantum_state(x2)
-            overlap = np.vdot(state1, state2)
-            K[i, j] = abs(overlap)**2
-    return K
-
-X = np.array([
-    [0.1],
-    [0.2],
-    [0.8],
-    [0.9]
-])
-y = np.array([0, 0, 1, 1])
-
-K = quantum_kernel(X, X)
-print("Quantum Kernel Matrix:")
-print(np.round(K, 3))
-
-model = SVC(kernel="precomputed")
-model.fit(K, y)
-predictions = model.predict(K)
-
-print("\nActual labels:")
-print(y)
-print("\nPredicted labels:")
-print(predictions)
-
-#T6
-from sklearn.datasets import load_digits
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import MinMaxScaler
-from sklearn.linear_model import LogisticRegression
-from sklearn.decomposition import PCA
-
-digits = load_digits()
-X = digits.data
-y = digits.target
-
-mask = (y == 0) | (y == 1)
-X = X[mask]
-y = y[mask]
-
-pca = PCA(n_components=2)
-X = pca.fit_transform(X)
-
-scaler = MinMaxScaler(feature_range=(0, np.pi))
-X = scaler.fit_transform(X)
-
-def quantum_features(X):
-    features = []
-    for x in X:
-        state = np.array([
-            np.cos(x[0]/2),
-            np.sin(x[0]/2)
-        ])
-        features.append([
-            state[0],
-            state[1],
-            np.cos(x[1]),
-            np.sin(x[1])
-        ])
-    return np.array(features)
-
-X_quantum = quantum_features(X)
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X_quantum, y, test_size=0.2, random_state=42
-)
-
-model = LogisticRegression()
-model.fit(X_train, y_train)
-
-accuracy = model.score(X_test, y_test)
-print("Accuracy:", accuracy)
+plt.show()

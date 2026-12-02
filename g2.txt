@@ -1,37 +1,42 @@
-import numpy as np
+# Vivek Udbuke
+# 20240802430
+import cv2
+from google.colab.patches import cv2_imshow
+# matplotlib.pyplot is no longer needed if using cv2_imshow
 
-I = np.array([[1, 0], [0, 1]])
-X = np.array([[0, 1], [1, 0]])
-Y = np.array([[0, -1j], [1j, 0]])
-Z = np.array([[1, 0], [0, -1]])
-H = (1/np.sqrt(2)) * np.array([[1, 1], [1, -1]])
+# Load the image
+image_path = '/content/IMG1.jpg'  # Updated to use the selected JPG file
+image = cv2.imread(image_path)
 
-zero = np.array([1, 0])
-one = np.array([0, 1])
+# Check if image was loaded successfully
+if image is None:
+    print(f"Error: Could not load image from {image_path}. Please ensure it is a valid image file format for OpenCV.")
+else:
+    # Convert BGR to YCbCr
+    ycbcr_image = cv2.cvtColor(image, cv2.COLOR_BGR2YCrCb)
 
-print("X|0> =", X @ zero)
-print("Y|0> =", Y @ zero)
-print("Z|0> =", Z @ zero)
-print("H|0> =", H @ zero)
+    # Resize the image (e.g., to half its original size)
+    # You can change the desired dimensions as needed
+    new_width = int(image.shape[1] * 0.5)
+    new_height = int(image.shape[0] * 0.5)
+    resized_image = cv2.resize(ycbcr_image, (new_width, new_height))
 
-state = H @ zero
-print("Quantum state:", state)
+    print(f"Original image shape: {image.shape}")
+    print(f"YCbCr image shape: {ycbcr_image.shape}")
+    print(f"Resized YCbCr image shape: {resized_image.shape}")
 
-probability_0 = abs(state[0])**2
-probability_1 = abs(state[1])**2
-print("Probability of |0> =", probability_0)
-print("Probability of |1> =", probability_1)
+    # Display the original (BGR), YCbCr, and resized YCbCr images using cv2_imshow
+    print("Original Image (BGR):")
+    cv2_imshow(image)
 
-print("X²=I:", np.allclose(X @ X, I))
-print("Y²=I:", np.allclose(Y @ Y, I))
-print("Z²=I:", np.allclose(Z @ Z, I))
-print("H²=I:", np.allclose(H @ H, I))
+    print("YCbCr Image (Y Channel):")
+    # Extract Y channel and convert to 3-channel grayscale for cv2_imshow
+    y_channel = ycbcr_image[:, :, 0]
+    y_channel_3_ch = cv2.merge([y_channel, y_channel, y_channel])
+    cv2_imshow(y_channel_3_ch)
 
-state = H @ zero
-results = np.random.choice(
-    [0, 1],
-    size=1000,
-    p=[abs(state[0])**2, abs(state[1])**2]
-)
-print("Number of 0 results:", np.sum(results == 0))
-print("Number of 1 results:", np.sum(results == 1))
+    print("Resized YCbCr Image (Y Channel):")
+    # Extract Y channel of resized image and convert to 3-channel grayscale
+    resized_y_channel = resized_image[:, :, 0]
+    resized_y_channel_3_ch = cv2.merge([resized_y_channel, resized_y_channel, resized_y_channel])
+    cv2_imshow(resized_y_channel_3_ch)

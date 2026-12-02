@@ -1,56 +1,122 @@
-!pip install qiskit
-!pip install qiskit-aer
-from qiskit import QuantumCircuit, transpile
-from qiskit.visualization import plot_histogram
-from qiskit_aer import AerSimulator
+# 20240802430
+# Vivek Udbuke
+# Implement color image processing techniques including pseudocolor transformation, full-color enhancement, and color-based segmentation
+import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-def qft(circuit, n):
-    for i in range(n):
-        circuit.h(i)
-        for j in range(i + 1, n):
-            circuit.cp(np.pi / 2 ** (j - i), j, i)
-    return circuit
+# 1. READ THE INPUT COLOR IMAGE
+image = cv2.imread("/content/IMG1.jpg")
 
-def iqft(circuit, n):
-    for i in reversed(range(n)):
-        for j in reversed(range(i + 1, n)):
-            circuit.cp(-np.pi / 2 ** (j - i), j, i)
-        circuit.h(i)
-    return circuit
+# Check whether image is loaded successfully
+if image is None:
+    print("Error: Image not found!")
+    exit()
 
-simulator = AerSimulator()
+# Convert BGR image to RGB for displaying using Matplotlib
+image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-# ---- QFT only ----
-n_qft = 3
-qc_qft = QuantumCircuit(n_qft, n_qft)
-qc_qft.x(0)
-qc_qft = qft(qc_qft, n_qft)
-qc_qft.measure(range(n_qft), range(n_qft))
-print("QFT Circuit:")
-print(qc_qft)
+# 2. PSEUDOCOLOR TRANSFORMATION
+# Convert the color image into grayscale
+gray_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-compiled_circuit = transpile(qc_qft, simulator)
-result = simulator.run(compiled_circuit, shots=1024).result()
-counts = result.get_counts(qc_qft)
-print("\nMeasurement Counts (QFT on |001>):")
-print(counts)
-display(plot_histogram(counts))
+# Apply a colormap to the grayscale image
+# COLORMAP_JET assigns different colors to different intensity values:
+# Low intensity -> Blue, Medium intensity -> Green, Higher intensity -> Yellow, Very high -> Red
+pseudocolor_image = cv2.applyColorMap(gray_image, cv2.COLORMAP_JET)
 
-# ---- QFT followed by IQFT ----
-n_iqft = 3
-qc_iqft = QuantumCircuit(n_iqft, n_iqft)
-qc_iqft.x(0)
-qc_iqft = qft(qc_iqft, n_iqft)
-qc_iqft = iqft(qc_iqft, n_iqft)
-qc_iqft.measure(range(n_iqft), range(n_iqft))
-print("IQFT Circuit (QFT + IQFT):")
-print(qc_iqft)
+# Convert BGR to RGB for displaying.
+pseudocolor_rgb = cv2.cvtColor(pseudocolor_image, cv2.COLOR_BGR2RGB)
 
-compiled_circuit = transpile(qc_iqft, simulator)
-result = simulator.run(compiled_circuit, shots=1024).result()
-counts = result.get_counts(qc_iqft)
-print("\nMeasurement Counts (should show |001> after QFT then IQFT):")
-print(counts)
-display(plot_histogram(counts))
+# 3. FULL-COLOR ENHANCEMENT
+# Convert image from BGR to HSV color space
+hsv_image = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+
+# Split HSV image into three channels
+H, S, V = cv2.split(hsv_image)
+
+# Enhance brightness using Histogram Equalization
+V_enhanced = cv2.equalizeHist(V)
+
+# Merge the original H and S channels with enhanced V channel
+hsv_enhanced = cv2.merge([H, S, V_enhanced])
+
+# Convert enhanced HSV image back to BGR
+enhanced_image = cv2.cvtColor(hsv_enhanced, cv2.COLOR_HSV2BGR)
+
+# Convert to RGB for Matplotlib.
+enhanced_rgb = cv2.cvtColor(enhanced_image, cv2.COLOR_BGR2RGB)
+
+# 4. COLOR-BASED SEGMENTATION
+# Convert image to HSV
+hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+
+# Define lower and upper HSV values for detecting RED color
+lower_red1 = np.array([0, 100, 100])
+upper_red1 = np.array([10, 255, 255])
+lower_red2 = np.array([170, 100, 100])
+upper_red2 = np.array([179, 255, 255])
+
+# Create masks for both red ranges.
+mask1 = cv2.inRange(hsv, lower_red1, upper_red1)
+mask2 = cv2.inRange(hsv, lower_red2, upper_red2)
+
+# Combine both masks
+red_mask = cv2.bitwise_or(mask1, mask2)
+
+# Extract the red-colored object from the image
+segmented_image = cv2.bitwise_and(image, image, mask=red_mask)
+
+# Convert result to RGB
+segmented_rgb = cv2.cvtColor(segmented_image, cv2.COLOR_BGR2RGB)
+
+# 5. SAVE THE OUTPUT IMAGES
+cv2.imwrite("grayscale_image.jpg", gray_image)
+cv2.imwrite("pseudocolor_image.jpg", pseudocolor_image)
+cv2.imwrite("enhanced_color_image.jpg", enhanced_image)
+cv2.imwrite("red_mask.jpg", red_mask)
+cv2.imwrite("color_segmented_image.jpg", segmented_image)
+
+# 6. DISPLAY ALL RESULTS
+plt.figure(figsize=(12, 8))
+
+# Original image.
+plt.subplot(2, 3, 1)
+plt.imshow(image_rgb)
+plt.title("Original Image")
+plt.axis("off")
+
+# Grayscale image
+plt.subplot(2, 3, 2)
+plt.imshow(gray_image, cmap="gray")
+plt.title("Grayscale Image")
+plt.axis("off")
+
+# Pseudocolor image
+plt.subplot(2, 3, 3)
+plt.imshow(pseudocolor_rgb)
+plt.title("Pseudocolor Transformation")
+plt.axis("off")
+
+# Full-color enhancement
+plt.subplot(2, 3, 4)
+plt.imshow(enhanced_rgb)
+plt.title("Full-Color Enhancement")
+plt.axis("off")
+
+# Color mask
+plt.subplot(2, 3, 5)
+plt.imshow(red_mask, cmap="gray")
+plt.title("Red Color Mask")
+plt.axis("off")
+
+# Color segmentation
+plt.subplot(2, 3, 6)
+plt.imshow(segmented_rgb)
+plt.title("Color-Based Segmentation")
+plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+print("Color image processing completed successfully!")

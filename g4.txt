@@ -1,58 +1,59 @@
-!pip install qiskit qiskit-aer -q
-from qiskit import QuantumCircuit, transpile
-from qiskit_aer import AerSimulator
-from qiskit.visualization import plot_histogram
+# Vivek Udbuke
+# 20240802430
+import cv2
+import numpy as np
 import matplotlib.pyplot as plt
 
-def deutsch_jozsa(n, function_type="balanced"):
-    qc = QuantumCircuit(n+1, n)
-    qc.x(n)
-    for qubit in range(n+1):
-        qc.h(qubit)
-    qc.barrier()
+# Read the input image in grayscale
+img = cv2.imread("image.jpg", 0)
+if img is None:
+    print("Error: Image not found!")
+    exit()
 
-    if function_type == "constant":
-        pass
-    elif function_type == "balanced":
-        for qubit in range(n):
-            qc.cx(qubit, n)
-    else:
-        raise ValueError("function_type must be 'constant' or 'balanced'")
-    qc.barrier()
+# Add Gaussian noise
+noise = np.random.normal(0, 20, img.shape)
+noisy_img = np.clip(img + noise, 0, 255).astype(np.uint8)
 
-    for qubit in range(n):
-        qc.h(qubit)
-    qc.barrier()
+# Apply Otsu Thresholding
+_, thresh = cv2.threshold(
+    noisy_img, 0, 255,
+    cv2.THRESH_BINARY + cv2.THRESH_OTSU
+)
 
-    for qubit in range(n):
-        qc.measure(qubit, qubit)
+# Create a kernel
+kernel = np.ones((5, 5), np.uint8)
 
-    simulator = AerSimulator()
-    compiled_circuit = transpile(qc, simulator)
-    result = simulator.run(compiled_circuit, shots=1024).result()
-    counts = result.get_counts()
+# Apply morphological operations
+erosion = cv2.erode(thresh, kernel, iterations=1)
+dilation = cv2.dilate(thresh, kernel, iterations=1)
+opening = cv2.morphologyEx(
+    thresh, cv2.MORPH_OPEN, kernel
+)
+closing = cv2.morphologyEx(
+    thresh, cv2.MORPH_CLOSE, kernel
+)
 
-    if "0"*n in counts:
-        classification = "CONSTANT"
-    else:
-        classification = "Balanced"
-    return qc, classification, counts
+# Display results
+images = [
+    img, noisy_img, thresh,
+    erosion, dilation, opening, closing
+]
+titles = [
+    "Original Image",
+    "Noisy Image",
+    "Otsu Thresholding",
+    "Erosion",
+    "Dilation",
+    "Opening",
+    "Closing"
+]
 
-# Constant oracle
-n = 3
-circuit, classification, counts = deutsch_jozsa(n, function_type="constant")
-print("Measurement results:")
-print(counts)
-print("\nFunction is:", classification)
-print(circuit.draw())
-plot_histogram(counts)
-plt.show()
+plt.figure(figsize=(12, 9))
+for i in range(7):
+    plt.subplot(3, 3, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
 
-# Balanced oracle
-circuit, classification, counts = deutsch_jozsa(n, function_type="balanced")
-print("Measurement results:")
-print(counts)
-print("\nFunction is:", classification)
-print(circuit.draw())
-plot_histogram(counts)
+plt.tight_layout()
 plt.show()

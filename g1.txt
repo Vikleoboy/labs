@@ -1,26 +1,33 @@
-%pip install qiskit
-from qiskit import QuantumCircuit
-from qiskit.quantum_info import Statevector
+# Vivek Udbuke
+# 20240802430
+import cv2
+import matplotlib.pyplot as plt
 
-# |0> followed by Hadamard
-qc0 = QuantumCircuit(1)
-qc0.h(0)
-print("Circuit for |0> followed by Hadamard:")
-print(qc0)
-state0 = Statevector.from_instruction(qc0)
-print("\nFinal state:")
-print(state0)
-print("\nProbabilities:")
-print(state0.probabilities_dict())
+img = cv2.imread("/content/img.png")
+img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+img_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
-# |1> followed by Hadamard
-qc1 = QuantumCircuit(1)
-qc1.x(0)
-qc1.h(0)
-print("\nCircuit for |1> followed by Hadamard:")
-print(qc1)
-state1 = Statevector.from_instruction(qc1)
-print("\nFinal state:")
-print(state1)
-print("\nProbabilities:")
-print(state1.probabilities_dict())
+plt.figure(figsize=(14, 10))
+plt.subplot(1, 2, 1)
+plt.imshow(img_rgb)
+plt.title("1. RGB Image (Original)")
+plt.axis("off")
+
+plt.subplot(1, 2, 2)
+plt.imshow(img_gray, cmap="gray")
+plt.title("2. Grayscale Image")
+plt.axis("off")
+
+img_50 = cv2.resize(img_rgb, (0, 0), fx=0.5, fy=0.5)
+img_25 = cv2.resize(img_rgb, (0, 0), fx=0.25, fy=0.25)
+plt.figure(figsize=(10, 4))
+
+plt.subplot(1, 2, 1)
+plt.imshow(img_50)
+plt.title("50% Sampled")
+
+plt.subplot(1, 2, 2)
+plt.imshow(img_25)
+plt.title("25% Sampled")
+
+plt.show()
